@@ -216,3 +216,17 @@ pre.capped{margin-top:0;border-top-left-radius:0;border-top-right-radius:0}
 .vbanner span:nth-child(2) { display: grid; gap: 1px; font-size: 12px; flex: 1; min-width: 0; color: var(--ink-2); }
 .vbanner b { font-size: 13.5px; color: var(--ink); }
 .vbanner .vb-go { font-weight: 800; font-size: 13px; white-space: nowrap; }
+
+/* plan strip on lesson pages */
+.planstrip { padding: 12px 16px; display: grid; gap: 8px; margin-bottom: 14px; border-color: var(--ink); }
+.ps-top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.ps-head { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; font-size: 13px; }
+.ps-prog { font-size: 12px; color: var(--muted); } .ps-prog b { color: var(--ink); }
+.ps-bar { margin: 0; }
+.ps-day { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ps-dl { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-right: 4px; }
+.ps-chip { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--card-2); color: var(--ink); text-decoration: none; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-chip:hover { border-color: var(--ink); } .ps-chip.done { color: var(--muted); }
+.ps-chip.cur { background: var(--green); border-color: var(--ink); font-weight: 700; }
+.ps-note { font-size: 12px; color: var(--muted); }
+.ps-act { display: flex; gap: 8px; flex-wrap: wrap; }

@@ -649,6 +649,43 @@
     save(); var y = window.scrollY; render(); window.scrollTo(0, y);
   });
 
+
+  /* plan strip: shown on lessons, animations and mock rounds while a plan is active */
+  function planStripHTML(L, ex) {
+    if (!S.plan) return '';
+    var p = buildPlan(S.plan), today = planToday(p), flat = [], here = null, hereDay = null;
+    p.days.forEach(function (d) { d.items.forEach(function (it) {
+      flat.push({ it: it, d: d });
+      if ((L && it.L && it.L.id === L.id) || (ex && it.e && it.e.id === ex.id)) { here = it; hereDay = d; }
+    }); });
+    if (!flat.length) return '';
+    var doneN = flat.filter(function (x) { return itemDone(x.it); }).length, pct = Math.round(doneN / flat.length * 100);
+    var tIdx = Math.min(Math.max(today, 1), p.cfg.days) - 1, day = hereDay || p.days[tIdx];
+    var after = here ? flat.slice(flat.findIndex(function (x) { return x.it === here; }) + 1) : flat;
+    var nx = after.filter(function (x) { return !itemDone(x.it); })[0] || flat.filter(function (x) { return !itemDone(x.it) && x.it !== here; })[0];
+    var href = function (it) { return it.kind === 'mock' ? '#ex-' + it.e.id : '#' + it.L.hash; };
+    var name = function (it) { return it.kind === 'mock' ? 'Mock: ' + it.e.title : it.L.short || it.L.title; };
+    var when = !hereDay ? '' : hereDay.n === today ? ' · today' : hereDay.n < today ? ' · from an earlier day' : today < 1 ? '' : ' · scheduled ahead';
+    var head = here ? 'Your plan · Day ' + hereDay.n + ' of ' + p.cfg.days + when : (today >= 1 && today <= p.cfg.days ? 'Not in your plan · you are on day ' + today + ' of ' + p.cfg.days : 'Not in your plan');
+    var dayDoneN = day.items.filter(itemDone).length;
+    var chips = day.review ? '<span class="ps-note">' + (day.last ? 'Mock interview day' : 'Review day') + ': flashcards, drills and a mock round.</span>'
+      : day.items.map(function (it) { var cur = it === here, dn = itemDone(it); return '<a class="ps-chip' + (cur ? ' cur' : '') + (dn ? ' done' : '') + '" href="' + href(it) + '">' + (dn ? '✓ ' : cur ? '● ' : '') + esc(name(it)) + '</a>'; }).join('');
+    return '<div class="sheet planstrip" id="planStrip">' +
+      '<div class="ps-top"><span class="ps-head">' + I('clock', 14) + ' ' + esc(head) + '</span><span class="ps-prog"><b>' + doneN + '/' + flat.length + '</b> done · ' + pct + '%</span></div>' +
+      '<div class="bar ps-bar"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="ps-day"><span class="ps-dl">Day ' + day.n + (day.review ? '' : ' · ' + dayDoneN + '/' + day.items.length) + '</span>' + chips + '</div>' +
+      '<div class="ps-act">' + (nx ? '<a class="btn-pop btn-next" href="' + href(nx.it) + '">Next in your plan: ' + esc(name(nx.it).length > 34 ? name(nx.it).slice(0, 33) + '…' : name(nx.it)) + ' ' + I('arrow', 13) + '</a>' : '<span class="ps-note">Everything in your plan is done. 🎉</span>') + '<a class="btn-pop" href="#myplan">My plan</a></div></div>';
+  }
+  function mountPlanStrip() {
+    var old = document.getElementById('planStrip'); if (old) old.remove();
+    var L = window.__curL, ex = window.__curEx; if (!S.plan || (!L && !ex)) return;
+    var host = document.querySelector('.main .center') || document.querySelector('.main .page'); if (!host) return;
+    host.insertAdjacentHTML('afterbegin', planStripHTML(L, ex));
+    var ob = document.getElementById('planNextBottom'); if (ob) ob.remove();
+    var nb = document.querySelector('#planStrip .btn-next'), foot = document.querySelector('.read .lfoot > span, .stage-foot, .main .page .lfoot > span');
+    if (nb && foot) { var c = nb.cloneNode(true); c.id = 'planNextBottom'; foot.insertBefore(c, foot.firstChild); var cn = foot.querySelector('a.btn-next:not(#planNextBottom)'); if (cn) cn.classList.remove('btn-next'); }
+  }
+
   function render() {
     window.Player.destroy();
     var hash = (location.hash || '#learn').replace(/^#/, ''), m, tab = 'learn', body = '', L = null, after = null, step = 0;
@@ -668,13 +705,14 @@
     else if (hash === 'play') { if (IN_GAME) { backToGame(); location.replace('#learn'); } else location.replace(window.SITE.routes.game); return; }
     else if (hash === 'cheat' || hash === 'cheatsheet') { tab = 'cheat'; body = cheatPage(); document.title = 'Quick refs · ship_it() Academy'; }
     else { location.replace('#learn'); return; }
-    window.__curL = L;
+    window.__curL = L; window.__curEx = (tab === 'ex' && m && m[1]) ? exById(m[1]) : null;
     var prevSide = document.getElementById('side'), sc = prevSide ? prevSide.scrollTop : 0;
     app.innerHTML = topHTML(tab) + body;
     var side = document.getElementById('side'); side.innerHTML = treeHTML(L); side.scrollTop = sc;
     var cur = side.querySelector('a.cur'); if (cur && !prevSide) cur.scrollIntoView({ block: 'center' });
     document.body.classList.remove('menu');
     if (after) after();
+    mountPlanStrip();
     if (!(/^l-/.test(hash))) window.scrollTo(0, 0); else window.scrollTo(0, 0);
   }
 
@@ -688,7 +726,7 @@
     if (t.id === 'startSave') { var v = document.getElementById('startDate').value.trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { S.start = v; save(); render(); } return; }
     if (t.id === 'resetAll') { if (t.dataset.sure) { S.done = {}; S.quiz = {}; S.notes = {}; S.srs = {}; save(); render(); } else { t.dataset.sure = 1; t.textContent = 'Click again to erase everything'; } }
   });
-  document.addEventListener('change', function (e) { var c = e.target.closest('[data-check]'); if (!c) return; S.done[c.dataset.check] = c.checked; save(); refreshTree(); });
+  document.addEventListener('change', function (e) { var c = e.target.closest('[data-check]'); if (!c) return; S.done[c.dataset.check] = c.checked; save(); refreshTree(); mountPlanStrip(); });
   document.addEventListener('keydown', function (e) {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); }
     else if (e.key === 'Escape') closeSearch();
