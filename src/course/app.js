@@ -119,7 +119,41 @@
     return '<header class="top"><button class="iconbtn menubtn" id="menuBtn" aria-label="Course menu" style="display:none">' + I('sheet', 15) + '</button><a class="brand" href="#learn">' + LOGO + '<span>ship_it() <mark>Academy</mark></span></a><nav class="appsw" aria-label="Switch between game and course"><a href="' + window.SITE.routes.game + '" data-togame>⚡ Game</a><a class="on" href="' + window.SITE.routes.course + '" aria-current="page">🎓 Course</a></nav><nav class="tabs">' + TABS.map(function (t) { return '<a class="tab' + (t[0] === tab ? ' on' : '') + (t[0] === 'play' ? ' tab-play' : '') + '" href="#' + t[0] + '">' + I(t[2], 14) + '<span>' + t[1] + '</span></a>'; }).join('') + '</nav><span class="sp"></span><button class="search" id="openSearch">' + I('search', 14) + '<span>Search lessons</span><kbd>⌘K</kbd></button>' + (window.COFFEE || '') + '<button class="iconbtn" id="themeBtn" aria-label="Toggle dark mode">' + I(theme() === 'dark' ? 'sun' : 'moon', 15) + '</button>' + (planChip() || (tn ? '<a class="chip-day" href="#plan-' + tn + '">' + I('flag', 13) + ' Day ' + tn + ' · today</a>' : '')) + '</header>';
   }
   var openSecs = null;
+  var openPlanDays = {};
+  function sideSwitch(view) { return S.plan ? '<div class="side-switch"><button data-side="plan" class="' + (view === 'plan' ? 'on' : '') + '">' + I('clock', 13) + ' My plan</button><button data-side="course" class="' + (view === 'course' ? 'on' : '') + '">' + I('book', 13) + ' Course</button></div>' : ''; }
+  function planTreeHTML(cur) {
+    var p = buildPlan(S.plan), today = planToday(p), ex = window.__curEx, flat = [];
+    p.days.forEach(function (d) { d.items.forEach(function (it) { flat.push({ it: it, d: d }); }); });
+    var isCur = function (it) { return (cur && it.L && it.L.id === cur.id) || (ex && it.e && it.e.id === ex.id); };
+    var doneN = flat.filter(function (x) { return itemDone(x.it); }).length, pct = flat.length ? Math.round(doneN / flat.length * 100) : 0;
+    var nx = flat.filter(function (x) { return !itemDone(x.it) && !isCur(x.it); })[0];
+    var href = function (it) { return it.kind === 'mock' ? '#ex-' + it.e.id : '#' + it.L.hash; };
+    var name = function (it) { return it.kind === 'mock' ? 'Mock: ' + it.e.title : it.L.short || it.L.title; };
+    var status = today < 1 ? 'Starts ' + fmtDay(p.cfg.start) : today > p.cfg.days ? 'Plan finished' : 'Day ' + today + ' of ' + p.cfg.days;
+    var h = '<div class="tree-head">' + I('clock', 16) + 'My plan<small>' + esc(status) + '</small></div>';
+    h += '<a class="pside-prog" href="#myplan"><span><b>' + doneN + '</b> of ' + flat.length + ' done</span><b>' + pct + '%</b><i><u style="width:' + pct + '%"></u></i></a>';
+    if (nx) h += '<a class="pside-next" href="' + href(nx.it) + '"><small>Up next · Day ' + nx.d.n + '</small><span>' + esc(name(nx.it)) + '</span>' + I('arrow', 13) + '</a>';
+    p.days.forEach(function (d) {
+      var hasCur = d.items.some(isCur), dn = d.review ? !!S.done['plan-rev-' + d.n] : d.items.length && d.items.every(itemDone);
+      var open = openPlanDays[d.n] !== undefined ? openPlanDays[d.n] : (hasCur || d.n === today || (nx && nx.d === d));
+      var cnt = d.review ? '' : d.items.filter(itemDone).length + '/' + d.items.length;
+      var mark = dn ? 'done' : d.n === today ? 'today' : d.n < today ? 'late' : '';
+      h += '<div class="pside-day ' + mark + (open ? ' open' : '') + '"><button data-pday="' + d.n + '"><span class="pd-dot"></span><span>Day ' + d.n + (d.n === today ? ' · today' : '') + '</span><small>' + (d.review ? (d.last ? 'mock day' : 'review') : cnt) + '</small></button><div class="pside-items">';
+      if (d.review) h += '<a href="#myplan" class="' + (dn ? 'done' : '') + '">' + I(dn ? 'check' : 'cards', 12) + '<span>' + (d.last ? 'Mock interview day' : 'Review: flashcards, drills, mock') + '</span></a>';
+      d.items.forEach(function (it) {
+        var c = isCur(it), ok = itemDone(it), isNext = nx && nx.it === it;
+        h += '<a href="' + href(it) + '" class="' + (c ? 'cur' : '') + (ok ? ' done' : '') + (isNext ? ' next' : '') + '">' + (ok ? I('check', 12) : c ? '<span class="pi-dot cur"></span>' : isNext ? I('arrow', 12) : '<span class="pi-dot"></span>') + '<span>' + esc(name(it)) + '</span>' + (isNext ? '<em>next</em>' : '') + '</a>';
+      });
+      h += '</div></div>';
+    });
+    return h;
+  }
   function treeHTML(cur) {
+    var view = S.plan && S.sideView !== 'course' ? 'plan' : 'course';
+    if (view === 'plan') return sideSwitch('plan') + planTreeHTML(cur);
+    return sideSwitch('course') + courseTreeHTML(cur);
+  }
+  function courseTreeHTML(cur) {
     var h = '<div class="tree-head">' + I('book', 16) + 'Course<small>' + LESSONS.length + ' lessons</small></div>';
     COURSE.forEach(function (sec) {
       var done = sec.list.filter(function (l) { return !l.deep && lessonDone(l); }).length, tot = sec.list.filter(function (l) { return !l.deep; }).length;
@@ -725,6 +759,10 @@
     var j = t.closest('[data-jump]'); if (j) { e.preventDefault(); var h3 = document.getElementById('hd' + j.dataset.jump); if (h3) h3.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (t.id === 'startSave') { var v = document.getElementById('startDate').value.trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { S.start = v; save(); render(); } return; }
     if (t.id === 'resetAll') { if (t.dataset.sure) { S.done = {}; S.quiz = {}; S.notes = {}; S.srs = {}; save(); render(); } else { t.dataset.sure = 1; t.textContent = 'Click again to erase everything'; } }
+  });
+  document.addEventListener('click', function (e) {
+    var sw = e.target.closest('[data-side]'); if (sw) { S.sideView = sw.dataset.side; save(); refreshTree(); var c = document.querySelector('#side a.cur'); if (c) c.scrollIntoView({ block: 'center' }); return; }
+    var pd = e.target.closest('[data-pday]'); if (pd) { var box = pd.parentNode, o = !box.classList.contains('open'); box.classList.toggle('open', o); openPlanDays[pd.dataset.pday] = o; }
   });
   document.addEventListener('change', function (e) { var c = e.target.closest('[data-check]'); if (!c) return; S.done[c.dataset.check] = c.checked; save(); refreshTree(); mountPlanStrip(); });
   document.addEventListener('keydown', function (e) {
