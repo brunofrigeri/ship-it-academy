@@ -173,7 +173,7 @@
     var outline = heads.length ? '<div class="learn sheet outline"><span class="cap">On this page</span>' + heads.map(function (h, i) { return '<a href="#" data-jump="' + i + '">' + md(h) + '</a>'; }).join('') + '</div>' : '';
     var scenes = sc.length ? '<div class="learn sheet"><span class="cap">See it move</span>' + sc.map(function (s) { return '<a class="btn-pop btn-next" href="#' + s.hash + '">' + I('play', 13) + ' ' + esc(s.short) + '</a>'; }).join('') + '</div>' : '';
     var bodyHTML = blocks(l.body), n = 0; bodyHTML = bodyHTML.replace(/<h3(?=[ >])/g, function () { return '<h3 id="hd' + (n++) + '"'; });
-    return '<div class="shell"><aside class="side" id="side"></aside><main class="main"><div class="lesson-grid"><div class="center"><div class="sheet lhead">' + crumbHTML(L) + '<div class="row"><h1>' + esc(l.title) + '</h1><div class="tags">' + tags(L) + '</div></div><p class="sub">' + (L.day ? 'Day ' + L.day.n + ' · ' + esc(L.day.title) : 'Concept deep dive added to cover a gap in the basics') + '</p></div>' +
+    return '<div class="shell"><aside class="side" id="side"></aside><main class="main"><div class="lesson-grid"><div class="center"><div class="sheet lhead">' + crumbHTML(L) + '<div class="row"><h1>' + esc(l.title) + '</h1><div class="tags">' + tags(L) + '</div></div><p class="sub">' + (L.day ? 'Day ' + L.day.n + ' · ' + esc(L.day.title) : 'Concept deep dive added to cover a gap in the basics') + '</p>' + watchBanner(L.id, heads.length - 1) + '</div>' +
       '<div class="sheet read"><div class="prose">' + bodyHTML + videosHTML(L.id, l.title, 'hd' + (heads.length - 1)) + '</div><div class="lfoot" style="padding-left:0;padding-right:0"><label class="check"><input type="checkbox" data-check="' + L.key + '"' + (S.done[L.key] ? ' checked' : '') + '> ' + (L.deep ? 'I read this' : 'Mark as read') + '</label><span style="display:flex;gap:8px;flex-wrap:wrap">' + (pv ? '<a class="btn-pop" href="#' + pv.hash + '">' + I('back', 13) + ' Previous</a>' : '') + (nx ? '<a class="btn-pop btn-next" href="#' + nx.hash + '">Next: ' + esc(nx.short.length > 28 ? nx.short.slice(0, 27) + '…' : nx.short) + ' ' + I('arrow', 13) + '</a>' : '') + '</span></div></div></div><div class="rightcol">' + scenes + outline + '' + (L.day ? '<div class="learn sheet"><span class="cap">Today</span><a class="btn-pop" href="#plan-' + L.day.n + '">' + I('plan', 13) + ' Day ' + L.day.n + ' plan</a><a class="btn-pop" href="#practice-' + L.day.n + '">' + I('target', 13) + ' Quiz and practice</a></div>' : '<div class="learn sheet"><span class="cap">Apply it</span><a class="btn-pop btn-next" href="#ex">' + I('flag', 13) + ' Mock rounds</a></div>') + '</div></div></main></div>';
   }
 
@@ -483,6 +483,11 @@
   }
   function searchLink(q) { return '<a class="vsearch" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + '" target="_blank" rel="noopener">' + I('search', 13) + ' Search YouTube: “' + esc(q) + '” ↗</a>'; }
   function videoQuery(title) { return title.replace(/^Blueprint( UI)?:\s*/, 'design ').replace(/[,:].*$/, '') + ' system design interview'; }
+  function watchBanner(key, hi) {
+    var list = (window.VIDEOS || {})[key] || [];
+    if (!list.length) return '';
+    return '<a href="#" class="vbanner" data-jump="' + hi + '"><span class="vb-ico">▶</span><span><b>' + list.length + ' video' + (list.length > 1 ? 's' : '') + ' for this lesson</b>' + list.map(function (v) { return esc(v.title) + (v.start ? ' (from ' + fmtT(v.start) + ')' : ''); }).join(' · ') + '</span><span class="vb-go">Watch ↓</span></a>';
+  }
   function videosHTML(key, title, hid) {
     var list = (window.VIDEOS || {})[key] || [];
     return '<h3 class="lpart" id="' + (hid || 'watch') + '">🎬 Watch it</h3>' + (list.length ? '<p class="muted" style="margin:0 0 10px">Video explanations of this topic. Times jump to the part that matches this lesson.</p><div class="vgrid">' + list.map(videoCard).join('') + '</div>' : '<p class="muted" style="margin:0 0 8px">No single video covers this lesson well enough to recommend yet. Search for talks on the topic:</p>') + searchLink(videoQuery(title));
